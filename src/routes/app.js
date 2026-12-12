@@ -105,23 +105,33 @@ async function sendMessage(text) {
       })
     });
 
-    const data = await response.json();
+    const contentType =
+      response.headers.get("content-type") || "";
 
-    if (!response.ok) {
-      throw new Error(data.error || "AI serverida xatolik yuz berdi.");
+    if (contentType.includes("application/json")) {
+      const data = await response.json();
+      throw new Error(
+        data.error || "AI serverida xatolik."
+      );
     }
 
-    if (!data.answer || typeof data.answer !== "string") {
+    if (!response.ok) {
+      throw new Error("AI serverida xatolik yuz berdi.");
+    }
+
+    const answer = await response.text();
+
+    if (!answer.trim()) {
       throw new Error("AI javobi olinmadi.");
     }
 
     typing.remove();
 
-    createBubble("assistant", data.answer);
+    createBubble("assistant", answer);
 
     chatHistory.push(
       { role: "user", content: trimmed },
-      { role: "assistant", content: data.answer }
+      { role: "assistant", content: answer }
     );
 
   } catch (error) {
@@ -158,7 +168,8 @@ function resetChat() {
   resizeInput();
   setSidebar(false);
 
-  document.getElementById("chatTitle").textContent = "Yangi suhbat";
+  document.getElementById("chatTitle").textContent =
+    "Yangi suhbat";
 }
 
 newChatButton.addEventListener("click", resetChat);
@@ -183,7 +194,9 @@ applyTheme(savedTheme || preferredTheme);
 
 themeToggle.addEventListener("click", () => {
   applyTheme(
-    document.body.classList.contains("dark") ? "light" : "dark"
+    document.body.classList.contains("dark")
+      ? "light"
+      : "dark"
   );
 });
 
