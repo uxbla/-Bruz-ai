@@ -13,10 +13,12 @@ import {
   Tv,
   Menu,
   Copy,
+  Settings,
 } from "lucide-react";
 import { apiUrl } from "@/lib/api-url";
 import { useBrus, type Mode, type Thread } from "@/lib/brus-store";
 import { AssistantText } from "@/components/brus/markdown";
+import { SettingsPanel } from "@/components/brus/settings";
 
 const PROMPTS = [
   {
@@ -91,6 +93,7 @@ export function BrusApp() {
   const [streaming, setStreaming] = useState(false);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -306,6 +309,14 @@ export function BrusApp() {
               >
                 {theme === "dark" ? <Sun size={18} strokeWidth={1.75} /> : <Moon size={18} strokeWidth={1.75} />}
               </button>
+              <button
+                className="theme-btn"
+                type="button"
+                aria-label="Sozlamalar"
+                onClick={() => setSettingsOpen(true)}
+              >
+                <Settings size={18} strokeWidth={1.75} />
+              </button>
             </div>
           </header>
 
@@ -405,6 +416,12 @@ export function BrusApp() {
             {streaming ? "Javob yozilmoqda" : ""}
           </p>
         </div>
+        <SettingsPanel
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          theme={theme}
+          onThemeChange={setTheme}
+        />
         <div className="home-ind" aria-hidden="true" />
       </div>
     </div>
