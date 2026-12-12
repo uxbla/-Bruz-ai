@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f7f8fc" />
+    <meta name="description" content="BRUZ AI — tez, aniq va tabiiy o‘zbek tilida yordam beruvchi sun’iy intellekt." />
+    <title>BRUZ AI</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%235b5bd6'/%3E%3Ctext x='32' y='44' text-anchor='middle' font-family='Arial' font-size='38' font-weight='700' fill='white'%3EB%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+          <a class="brand" href="#" aria-label="BRUZ AI bosh sahifasi">
+            <span class="brand-mark">B</span>
+            <span>
+              <strong>BRUZ</strong>
+              <small>AI Assistant</small>
+            </span>
+          </a>
+          <button class="icon-button sidebar-close" id="sidebarClose" type="button" aria-label="Menyuni yopish">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+
+        <button class="new-chat" id="newChat" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          Yangi suhbat
+        </button>
+
+        <div class="history">
+          <p class="history-label">Bugun</p>
+          <button class="history-item active" type="button" data-thread="main">
+            <span class="history-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z"/></svg>
+            </span>
+            <span class="history-copy">
+              <strong>Yangi suhbat</strong>
+              <small>BRUZ AI yordamchisi</small>
+            </span>
+          </button>
+        </div>
+
+        <div class="sidebar-bottom">
+          <button class="settings-button" id="settingsOpen" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06-1.91 1.91-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V20h-2.7v-.09A1.65 1.65 0 0 0 11 18.4a1.65 1.65 0 0 0-1.82.33l-.06.06-1.91-1.91.06-.06A1.65 1.65 0 0 0 7.6 15a1.65 1.65 0 0 0-1.51-1H6v-2.7h.09A1.65 1.65 0 0 0 7.6 10a1.65 1.65 0 0 0-.33-1.82l-.06-.06L9.12 6.2l.06.06A1.65 1.65 0 0 0 11 6.59a1.65 1.65 0 0 0 1-1.51V5h2.7v.09A1.65 1.65 0 0 0 16 6.59a1.65 1.65 0 0 0 1.82-.33l.06-.06 1.91 1.91-.06.06A1.65 1.65 0 0 0 19.4 10a1.65 1.65 0 0 0 1.51 1H21v2.7h-.09A1.65 1.65 0 0 0 19.4 15Z"/></svg>
+            Sozlamalar
+          </button>
+          <div class="profile">
+            <span class="avatar">F</span>
+            <span>
+              <strong>Foydalanuvchi</strong>
+              <small>Bepul tarif</small>
+            </span>
+          </div>
+        </div>
+      </aside>
+
+      <main class="chat-panel">
+        <header class="topbar">
+          <button class="icon-button menu-button" id="menuOpen" type="button" aria-label="Menyuni ochish">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          </button>
+          <div class="chat-heading">
+            <strong id="chatTitle">Yangi suhbat</strong>
+            <span>BRUZ AI yordamchisi</span>
+          </div>
+          <button class="icon-button theme-button" id="themeToggle" type="button" aria-label="Mavzuni o‘zgartirish">
+            <svg class="sun-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"/></svg>
+            <svg class="moon-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>
+          </button>
+        </header>
+
+        <section class="conversation" id="conversation" aria-live="polite">
+          <div class="welcome" id="welcome">
+            <div class="welcome-mark">B</div>
+            <h1>Nima haqida gaplashamiz?</h1>
+            <p>BRUZ AI savollaringizga aniq, qisqa va tabiiy o‘zbek tilida javob beradi.</p>
+
+            <div class="suggestions">
+              <button type="button" data-prompt="Bugungi ishlarim uchun aniq va 5 bandlik reja tuzib ber.">
+                <span class="suggestion-icon purple">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                </span>
+                <span><strong>Reja tuzish</strong><small>Kunlik ishlar</small></span>
+                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button type="button" data-prompt="Shu matnni tabiiy o‘zbek tiliga tarjima qil: Small steps, done daily, beat perfect plans that never start.">
+                <span class="suggestion-icon blue">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 8 6 6M4 4l8 16M12 4l8 16M16 8h5"/></svg>
+                </span>
+                <span><strong>Tarjima qilish</strong><small>Turli tillarga</small></span>
+                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button type="button" data-prompt="Quyosh tizimini oddiy misollar bilan bolaga tushunarli qilib tushuntir.">
+                <span class="suggestion-icon orange">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.64 5.64l2.12 2.12M16.24 16.24l2.12 2.12M18.36 5.64l-2.12 2.12M7.76 16.24l-2.12 2.12"/><circle cx="12" cy="12" r="4"/></svg>
+                </span>
+                <span><strong>Tushuntirish</strong><span><small>Oddiy misollar</small></span></span>
+                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+              <button type="button" data-prompt="Do‘stimga minnatdorchilik xatini iliq va qisqa qilib o‘zbek tilida yozib ber.">
+                <span class="suggestion-icon green">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM4 7l8 6 8-6"/></svg>
+                </span>
+                <span><strong>Xat yozish</strong><small>Rasmiy yoki iliq</small></span>
+                <svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="messages" id="messages"></div>
+        </section>
+
+        <form class="composer-wrap" id="composerForm">
+          <div class="composer">
+            <textarea id="messageInput" rows="1" placeholder="BRUZ AI dan biror narsa so‘rang" aria-label="Xabar"></textarea>
+            <button class="send-button" id="sendButton" type="submit" aria-label="Yuborish" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m22 2-7 20-4-9-9-4ZM22 2 11 13"/></svg>
+            </button>
+          </div>
+          <p>BRUZ AI xato qilishi mumkin. Muhim ma’lumotni tekshiring.</p>
+        </form>
+      </main>
+    </div>
+
+    <div class="scrim" id="scrim"></div>
+
+    <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+      <section class="settings-modal">
+        <header>
+          <div>
+            <span>BRUZ AI</span>
+            <h2 id="settingsTitle">Sozlamalar</h2>
+          </div>
+          <button class="icon-button" id="settingsClose" type="button" aria-label="Yopish">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </header>
+        <div class="settings-body">
+          <label>
+            <span>
+              <strong>Qorong‘i mavzu</strong>
+              <small>Ko‘zni charchatmaslik uchun</small>
+            </span>
+            <input id="darkSetting" type="checkbox" />
+          </label>
+          <label>
+            <span>
+              <strong>Javob uslubi</strong>
+              <small>AI javobining qisqaligi</small>
+            </span>
+            <select id="responseStyle">
+              <option value="muvozanatli">Muvozanatli</option>
+              <option value="qisqa">Qisqa</option>
+              <option value="batafsil">Batafsil</option>
+            </select>
+          </label>
+        </div>
+      </section>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
