@@ -1,86 +1,214 @@
 
-const MODEL = "gemini-3.8-flash";
-const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+const sidebar = document.getElementById("sidebar");
+const scrim = document.getElementById("scrim");
+const menuOpen = document.getElementById("menuOpen");
+const sidebarClose = document.getElementById("sidebarClose");
+const newChatButton = document.getElementById("newChat");
+const welcome = document.getElementById("welcome");
+const messages = document.getElementById("messages");
+const conversation = document.getElementById("conversation");
+const form = document.getElementById("composerForm");
+const input = document.getElementById("messageInput");
+const sendButton = document.getElementById("sendButton");
+const themeToggle = document.getElementById("themeToggle");
+const settingsOpen = document.getElementById("settingsOpen");
+const settingsModal = document.getElementById("settingsModal");
+const settingsClose = document.getElementById("settingsClose");
+const darkSetting = document.getElementById("darkSetting");
 
-module.exports = async function handler(req, res) {
-  res.setHeader("Content-Type", "application/json; charset=utf-8");
+let isBusy = false;
+let chatHistory = [];
 
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
-    return res.status(405).json({ error: "Faqat POST so‘rovi qabul qilinadi." });
+function setSidebar(open) {
+  sidebar.classList.toggle("open", open);
+  scrim.classList.toggle("open", open);
+}
+
+menuOpen.addEventListener("click", () => setSidebar(true));
+sidebarClose.addEventListener("click", () => setSidebar(false));
+scrim.addEventListener("click", () => setSidebar(false));
+
+function resizeInput() {
+  input.style.height = "42px";
+  input.style.height = `${Math.min(input.scrollHeight, 150)}px`;
+  sendButton.disabled = !input.value.trim() || isBusy;
+}
+
+input.addEventListener("input", resizeInput);
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    form.requestSubmit();
   }
+});
 
-  const apiKey = process.env.GEMINI_API_KEY;
+function createBubble(role, text) {
+  const row = document.createElement("div");
+  row.className = `message-row ${role}`;
 
-  if (!apiKey) {
-    return res.status(500).json({ error: "GEMINI_API_KEY sozlanmagan." });
-  }
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = text;
+
+  row.appendChild(bubble);
+  messages.appendChild(row);
+  conversation.scrollTop = conversation.scrollHeight;
+
+  return bubble;
+}
+
+function createTyping() {
+  const row = document.createElement("div");
+  row.className = "message-row assistant";
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble typing";
+  bubble.innerHTML = "<i></i><i></i><i></i>";
+
+  row.appendChild(bubble);
+  messages.appendChild(row);
+  conversation.scrollTop = conversation.scrollHeight;
+
+  return row;
+}
+
+async function sendMessage(text) {
+  const trimmed = text.trim();
+
+  if (!trimmed || isBusy) return;
+
+  welcome.hidden = true;
+  messages.classList.add("active");
+
+  createBubble("user", trimmed);
+
+  input.value = "";
+  resizeInput();
+
+  isBusy = true;
+  sendButton.disabled = true;
+
+  const typing = createTyping();
 
   try {
-    const incoming = Array.isArray(req.body?.messages) ? req.body.messages : [];
-
-    const messages = incoming
-      .filter(item =>
-        item &&
-        (item.role === "user" || item.role === "assistant") &&
-        typeof item.content === "string" &&
-        item.content.trim()
-      )
-      .slice(-20);
-
-    if (!messages.length || messages[messages.length - 1].role !== "user") {
-      return res.status(400).json({ error: "Xabar topilmadi." });
-    }
-
-    const contents = messages.map(item => ({
-      role: item.role === "assistant" ? "model" : "user",
-      parts: [{ text: item.content.slice(0, 12000) }]
-    }));
-
-    const response = await fetch(API_URL, {
+    const response = await fetch("/api/chat", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        systemInstruction: {
-          parts: [{
-            text: "Sen BRUZ AI nomli foydali, aniq va xavfsiz sun’iy intellekt yordamchisisan. Foydalanuvchiga uning tilida sodda javob ber. Bilmagan narsangni to‘qib chiqarmagin."
-          }]
-        },
-        contents,
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 2048
-        }
+        messages: [
+          ...chatHistory,
+          { role: "user", content: trimmed }
+        ]
       })
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      console.error("Gemini API error:", data);
-      return res.status(502).json({
-        error: data?.error?.message || "Gemini AI javob bera olmadi."
-      });
+      throw new Error(data.error || "AI serverida xatolik yuz berdi.");
     }
 
-    const answer = (data.candidates?.[0]?.content?.parts || [])
-      .map(part => part.text || "")
-      .join("")
-      .trim();
-
-    if (!answer) {
-      return res.status(502).json({ error: "AI bo‘sh javob qaytardi." });
+    if (!data.answer || typeof data.answer !== "string") {
+      throw new Error("AI javobi olinmadi.");
     }
 
-    return res.status(200).json({ answer });
+    typing.remove();
+
+    createBubble("assistant", data.answer);
+
+    chatHistory.push(
+      { role: "user", content: trimmed },
+      { role: "assistant", content: data.answer }
+    );
 
   } catch (error) {
-    console.error("BRUZ AI server error:", error);
-    return res.status(500).json({
-      error: "Serverda xatolik yuz berdi."
-    });
+    typing.remove();
+
+    createBubble(
+      "assistant",
+      `Xatolik: ${error.message || "AI xizmatiga ulanib bo‘lmadi."}`
+    );
+
+  } finally {
+    isBusy = false;
+    resizeInput();
   }
-};
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  sendMessage(input.value);
+});
+
+document.querySelectorAll("[data-prompt]").forEach((button) => {
+  button.addEventListener("click", () => {
+    sendMessage(button.dataset.prompt);
+  });
+});
+
+function resetChat() {
+  chatHistory = [];
+  messages.innerHTML = "";
+  messages.classList.remove("active");
+  welcome.hidden = false;
+  input.value = "";
+  resizeInput();
+  setSidebar(false);
+
+  document.getElementById("chatTitle").textContent = "Yangi suhbat";
+}
+
+newChatButton.addEventListener("click", resetChat);
+
+function applyTheme(theme) {
+  document.body.classList.toggle("dark", theme === "dark");
+  darkSetting.checked = theme === "dark";
+
+  localStorage.setItem("bruz-theme", theme);
+
+  document.querySelector('meta[name="theme-color"]').content =
+    theme === "dark" ? "#1d2027" : "#f7f8fc";
+}
+
+const savedTheme = localStorage.getItem("bruz-theme");
+const preferredTheme =
+  window.matchMedia("(prefers-color-scheme: dark)").matches
+    ? "dark"
+    : "light";
+
+applyTheme(savedTheme || preferredTheme);
+
+themeToggle.addEventListener("click", () => {
+  applyTheme(
+    document.body.classList.contains("dark") ? "light" : "dark"
+  );
+});
+
+darkSetting.addEventListener("change", () => {
+  applyTheme(darkSetting.checked ? "dark" : "light");
+});
+
+settingsOpen.addEventListener("click", () => {
+  settingsModal.hidden = false;
+  setSidebar(false);
+});
+
+settingsClose.addEventListener("click", () => {
+  settingsModal.hidden = true;
+});
+
+settingsModal.addEventListener("click", (event) => {
+  if (event.target === settingsModal) {
+    settingsModal.hidden = true;
+  }
+});
+
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    setSidebar(false);
+    settingsModal.hidden = true;
+  }
+});
