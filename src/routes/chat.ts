@@ -1,182 +1,177 @@
+
 import { createFileRoute } from "@tanstack/react-router";
 
-const SYSTEM = `You are BRUZ AI, a professional, friendly, and useful AI assistant.
-Reply in the user's language. If they write Uzbek, use clear, natural Latin-script Uzbek.
-Be accurate and concrete. If you do not know, say you do not know. Never invent facts, numbers, quotes, or sources.
-For complex questions, explain step by step and keep each step short.
-Stay warm and direct. Do not use emoji unless the user used them first.
-If asked who you are, say you are BRUZ AI, an AI assistant.`;
-
-type Incoming = { role: "user" | "assistant"; content: string };
-
-const MAX_INFLIGHT = 3;
+const MODEL = "gemini-2.5-flash";
+const SYSTEM =
+  "Sen BRUZ AI yordamchisisan. Foydalanuvchiga o‘zbek tilida, qisqa, aniq va foydali javob ber. Zarur bo‘lsa kodni to‘liq va tartibli yoz.";
+const MAX_INFLIGHT = 8;
 let inflight = 0;
 
-function jsonError(code: "unavailable" | "limited" | "failed" | "bad_request", status: number) {
-  return Response.json({ error: code }, { status });
-}
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
 
-function sanitize(input: unknown): Incoming[] | null {
-  if (!input || typeof input !== "object") return null;
-  const messages = (input as { messages?: unknown }).messages;
-  if (!Array.isArray(messages) || messages.length === 0 || messages.length > 20) return null;
-  const out: Incoming[] = [];
-  for (const item of messages) {
-    if (!item || typeof item !== "object") return null;
-    const role = (item as { role?: unknown }).role;
-    const content = (item as { content?: unknown }).content;
-    if (role !== "user" && role !== "assistant") return null;
-    if (typeof content !== "string") return null;
-    const trimmed = content.trim().slice(0, 4000);
-    if (!trimmed) continue;
-    out.push({ role, content: trimmed });
-  }
-  if (!out.length || out[out.length - 1]?.role !== "user") return null;
-  return out.slice(-12);
-}
-
-function contentStream(upstream: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder();
-  const encoder = new TextEncoder();
-  let buffer = "";
-  let sent = false;
-
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const reader = upstream.getReader();
-      const fail = () => {
-        if (!sent) controller.error(new Error("empty"));
-        else controller.close();
-      };
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
-          for (const line of lines) {
-            const trimmed = line.trim();
-            if (!trimmed.startsWith("data:")) continue;
-            const data = trimmed.slice(5).trim();
-            if (!data || data === "[DONE]") continue;
-            let json: {
-              error?: unknown;
-              choices?: { delta?: { content?: string }; message?: { content?: string } }[];
-            };
-            try {
-              json = JSON.parse(data) as typeof json;
-            } catch {
-              continue;
-            }
-            if (json.error) {
-              fail();
-              return;
-            }
-            const delta = json.choices?.[0]?.delta?.content ?? json.choices?.[0]?.message?.content;
-            if (typeof delta === "string" && delta) {
-              sent = true;
-              controller.enqueue(encoder.encode(delta));
-            }
-          }
-        }
-        if (!sent) controller.error(new Error("empty"));
-        else controller.close();
-      } catch (err) {
-        controller.error(err);
-      } finally {
-        reader.releaseLock();
-      }
-    },
+function jsonError(message: string, status: number) {
+  return new Response(JSON.stringify({ error: message }), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8" },
   });
+}
+
+function extractText(value: unknown): string {
+  if (!value || typeof value !== "object") return "";
+  const data = value as {
+    candidates?: Array<{
+      content?: { parts?: Array<{ text?: string }> };
+    }>;
+  };
+  return (
+    data.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text ?? "")
+      .join("") ?? ""
+  );
 }
 
 export const Route = createFileRoute("/api/chat")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const apiKey = process.env.XAI_API_KEY;
-        if (!apiKey) return jsonError("unavailable", 503);
-        if (inflight >= MAX_INFLIGHT) return jsonError("limited", 429);
-
-        let body: unknown;
-        try {
-          const text = await request.text();
-          if (text.length > 80_000) return jsonError("bad_request", 400);
-          body = JSON.parse(text);
-        } catch {
-          return jsonError("bad_request", 400);
+        const apiKey = process.env.GEMINI_KEY;
+        if (!apiKey) return jsonError("Gemini API kaliti sozlanmagan.", 503);
+        if (inflight >= MAX_INFLIGHT) {
+          return jsonError("Server band. Birozdan keyin urinib ko‘ring.", 429);
         }
 
-        const messages = sanitize(body);
-        if (!messages) return jsonError("bad_request", 400);
+        let body: { messages?: ChatMessage[] };
+        try {
+          body = await request.json();
+        } catch {
+          return jsonError("So‘rov formati noto‘g‘ri.", 400);
+        }
+
+        if (!Array.isArray(body.messages) || body.messages.length === 0) {
+          return jsonError("Xabarlar topilmadi.", 400);
+        }
+
+        const messages = body.messages
+          .filter(
+            (item): item is ChatMessage =>
+              !!item &&
+              (item.role === "user" || item.role === "assistant") &&
+              typeof item.content === "string",
+          )
+          .map((item) => ({
+            role: item.role === "assistant" ? "model" : "user",
+            parts: [{ text: item.content.trim().slice(0, 12000) }],
+          }))
+          .filter((item) => item.parts[0].text.length > 0)
+          .slice(-20);
+
+        if (!messages.length) {
+          return jsonError("Yuborish uchun matn yo‘q.", 400);
+        }
 
         inflight += 1;
-        let released = false;
-        const release = () => {
-          if (released) return;
-          released = true;
-          inflight -= 1;
-        };
+        let upstream: Response;
         try {
-          const timeout = AbortSignal.timeout(45_000);
-          const signal = AbortSignal.any([request.signal, timeout]);
-
-          const res = await fetch("https://api.x.ai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: `Bearer ${apiKey}`,
+          upstream = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:streamGenerateContent?alt=sse&key=${apiKey}`,
+            {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: SYSTEM }] },
+                contents: messages,
+                generationConfig: { temperature: 0.7, maxOutputTokens: 4096 },
+              }),
+              signal: request.signal,
             },
-            signal,
-            body: JSON.stringify({
-              model: "grok-4.5",
-              stream: true,
-              max_tokens: 900,
-              messages: [{ role: "system", content: SYSTEM }, ...messages],
-            }),
-          });
-
-          if (!res.ok || !res.body) {
-            const detail = await res.text().catch(() => "");
-            console.error("xAI chat failed", res.status, detail.slice(0, 400));
-            release();
-            if (res.status === 429) return jsonError("limited", 429);
-            if (res.status === 401 || res.status === 403) return jsonError("unavailable", 503);
-            return jsonError("failed", 502);
-          }
-
-          const stream = contentStream(res.body);
-          const watched = new ReadableStream<Uint8Array>({
-            async start(controller) {
-              const reader = stream.getReader();
-              try {
-                while (true) {
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  controller.enqueue(value);
-                }
-                controller.close();
-              } catch (err) {
-                controller.error(err);
-              } finally {
-                release();
-                reader.releaseLock();
-              }
-            },
-          });
-
-          return new Response(watched, {
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8",
-              "Cache-Control": "no-cache, no-transform",
-            },
-          });
-        } catch (err) {
-          release();
-          console.error("xAI chat error", err instanceof Error ? err.message : "unknown");
-          return jsonError("failed", 502);
+          );
+        } catch {
+          inflight -= 1;
+          return jsonError("Gemini serveriga ulanib bo‘lmadi.", 502);
         }
+
+        if (!upstream.ok || !upstream.body) {
+          inflight -= 1;
+          const status = upstream.status === 429 ? 429 : 502;
+          const message =
+            upstream.status === 429
+              ? "Gemini so‘rov limiti tugadi. Keyinroq urinib ko‘ring."
+              : "Gemini API xatolik qaytardi. API kalitini tekshiring.";
+          return jsonError(message, status);
+        }
+
+        const reader = upstream.body.getReader();
+        const decoder = new TextDecoder();
+        const encoder = new TextEncoder();
+        let buffer = "";
+        let released = false;
+
+        const release = () => {
+          if (!released) {
+            released = true;
+            inflight = Math.max(0, inflight - 1);
+          }
+        };
+
+        const stream = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              while (true) {
+                const { value, done } = await reader.read();
+                buffer += decoder.decode(value, { stream: !done });
+
+                const lines = buffer.split("\n");
+                buffer = lines.pop() ?? "";
+
+                for (const line of lines) {
+                  if (!line.startsWith("data:")) continue;
+                  const raw = line.slice(5).trim();
+                  if (!raw || raw === "[DONE]") continue;
+                  try {
+                    const text = extractText(JSON.parse(raw));
+                    if (text) controller.enqueue(encoder.encode(text));
+                  } catch {
+                    // Noto‘g‘ri SSE bo‘lagi e’tiborsiz qoldiriladi.
+                  }
+                }
+
+                if (done) {
+                  if (buffer.startsWith("data:")) {
+                    try {
+                      const text = extractText(JSON.parse(buffer.slice(5).trim()));
+                      if (text) controller.enqueue(encoder.encode(text));
+                    } catch {
+                      // Yakuniy SSE bo‘lagi noto‘g‘ri bo‘lsa, tashlab ketiladi.
+                    }
+                  }
+                  release();
+                  controller.close();
+                  return;
+                }
+
+                if (lines.length > 0) return;
+              }
+            } catch {
+              release();
+              controller.error(new Error("Gemini oqimi uzildi."));
+            }
+          },
+          async cancel() {
+            await reader.cancel();
+            release();
+          },
+        });
+
+        return new Response(stream, {
+          headers: {
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-cache, no-transform",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
       },
     },
   },
